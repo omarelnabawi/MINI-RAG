@@ -27,7 +27,7 @@ class NLPController(BaseController):
 
     # اسم الـ collection لكل مشروع
     def create_collection_name(self, project_id: str):
-        return f"Collection_{project_id}"
+        return f"Collection_{project_id}".strip()
 
     # مسح collection المشروع
     def reset_vector_db_collection(self, project: Project):
@@ -52,15 +52,12 @@ class NLPController(BaseController):
         # نجيب الميتاداتا
         metadata = [c.chunk_metadata for c in chunks]
 
-        # نحول كل نص لفيكتور
-        vectors = [
-            self.embedding_client.embed_text(text=text,
-                                             document_type=DocumentTypeEnum.DOCUMNET.value)
-            for text in texts
-        ]
+        # نحول كل النصوص لفيكتورز في نداء واحد (batch) بدل نداء لكل chunk
+        vectors = self.embedding_client.embed_texts(texts=texts,
+                                                    document_type=DocumentTypeEnum.DOCUMNET.value)
 
-        # ✅ إضافة: لو أي embedding فشل (رجع None) نوقف قبل ما نبعت None لـ Qdrant
-        if any(v is None for v in vectors):
+        # ✅ إضافة: لو الـ embedding فشل نوقف قبل ما نبعت None لـ Qdrant
+        if not vectors or len(vectors) != len(texts):
             self.logger.error("Embedding failed for one or more chunks")
             return False
 

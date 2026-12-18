@@ -87,7 +87,8 @@ async def push_index(request: Request, project_id: str, push_request: PushReques
         is_inserted = nlp_controller.index_into_vector_db(
             project=project,
             chunks=page_chunks,
-            do_reset=push_request.do_reset,
+            # نمسح الـ collection مع أول صفحة بس، وإلا كل صفحة هتمسح اللي قبلها
+            do_reset=push_request.do_reset if page_no == 2 else 0,
             chunks_ids=chunks_ids
         )
 
@@ -108,6 +109,9 @@ async def push_index(request: Request, project_id: str, push_request: PushReques
             # ✅ إضافة: العداد كان بيتحسب ومش بيتبعت
             "inserted_items_count": inserted_items_count
         })
+
+
+#-------------------------------------------------------------
 @nlp_router.get("/index/info/{project_id}")
 async def get_project_index_info(request:Request,project_id:str):
     # موديل المشروع
