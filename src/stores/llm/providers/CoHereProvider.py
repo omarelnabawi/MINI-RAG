@@ -124,6 +124,43 @@ class CoHereProvider(LLMinterface):
         # نرجع أول فيكتور (لأننا بعتنا نص واحد)
         return response.embeddings.float[0]
 
+    # بيعمل embedding لمجموعة نصوص على دفعات (Cohere بتقبل لحد 96 نص في النداء الواحد)
+    # ده بيقلل عدد النداءات جدا عشان منعديش limit الـ trial key (100 نداء في الدقيقة)
+    def embed_texts(self, texts: list, document_type: str = None, batch_size: int = 96):
+        if not self.client:
+            self.logger.error("CoHere client was not set")
+            return None
+        if not self.embedding_model_id:
+            self.logger.error("Embedding model for CoHere was not set")
+            return None
+
+        input_type = CoHereEnum.DOCUMNET.value
+        if document_type == DocumentTypeEnum.QUERY.value:
+            input_type = CoHereEnum.QUERY.value
+
+        vectors = []
+        for i in range(0, len(texts), batch_size):
+            batch = [self.process_text(t) for t in texts[i:i + batch_size]]
+            try:
+                response = self.client.embed(
+                    model=self.embedding_model_id,
+                    texts=batch,
+                    input_type=input_type,
+                    embedding_types=['float']
+                )
+            # لو حصل خطأ (زي 429 TooManyRequests) نرجع None بدل ما السيرفر يطلع 500
+            except Exception as e:
+                self.logger.error(f"Error while batch embedding with CoHere: {e}")
+                return None
+
+            if not response or not response.embeddings or not response.embeddings.float \
+                    or len(response.embeddings.float) != len(batch):
+                self.logger.error("Error while batch embedding with CoHere")
+                return None
+            vectors.extend(response.embeddings.float)
+
+        return vectors
+
     # تكوين رسالة للـ history
     def construct_prompt(self, prompt: str, role: str):
         return {

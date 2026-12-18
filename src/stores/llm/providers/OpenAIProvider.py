@@ -117,6 +117,35 @@ class OpenAIProvider(LLMinterface):
         # ✅ تصحيح (خطأ أساسي): لازم نرجع الفيكتور (list of floats) مش الـ response كله، لأن Qdrant مستنى list
         return response.data[0].embedding
 
+    # بيعمل embedding لمجموعة نصوص على دفعات (OpenAI بتقبل list في input)
+    def embed_texts(self, texts: list, document_type: str = None, batch_size: int = 100):
+        if not self.client:
+            self.logger.error("OpenAI client was not set")
+            return None
+        if not self.embedding_model_id:
+            self.logger.error("Embedding model for OpenAI was not set")
+            return None
+
+        vectors = []
+        for i in range(0, len(texts), batch_size):
+            batch = [self.process_text(t) for t in texts[i:i + batch_size]]
+            try:
+                response = self.client.embeddings.create(
+                    model=self.embedding_model_id,
+                    input=batch
+                )
+            except Exception as e:
+                self.logger.error(f"Error while batch embedding with OpenAI: {e}")
+                return None
+
+            if not response or not response.data or len(response.data) != len(batch):
+                self.logger.error("Error while batch embedding with OpenAI")
+                return None
+            # نرتب حسب index عشان الفيكتورز تفضل بنفس ترتيب النصوص
+            vectors.extend(d.embedding for d in sorted(response.data, key=lambda d: d.index))
+
+        return vectors
+
     # بتكوّن رسالة بالشكل اللي OpenAI عايزاه
     def construct_prompt(self, prompt: str, role: str):
         return {
