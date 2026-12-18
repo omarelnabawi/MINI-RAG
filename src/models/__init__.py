@@ -4,5 +4,5 @@ from .enums import ProcessEnum
 from .ProjectModel import ProjectModel
 from .BaseDataModel import BaseDataModel
 from .ChunkModel import ChunkModel
-from .db_schemes import DataChunk
+from .db_schemes import DataChunk,Project
 from .AssetModel import AssetModel

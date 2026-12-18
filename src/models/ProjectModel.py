@@ -3,6 +3,8 @@ from os import sync
 from .BaseDataModel import BaseDataModel
 from .db_schemes import Project
 from .enums import DataBaseEnum
+
+
 class ProjectModel(BaseDataModel):
     def __init__(self,db_client:object):
         super().__init__(db_client=db_client)
