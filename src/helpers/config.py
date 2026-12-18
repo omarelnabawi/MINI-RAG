@@ -1,6 +1,6 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict,SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
-
+from pydantic import SecretStr
 class Settings(BaseSettings):
     APP_NAME: str
     APP_VERSION: str
@@ -19,9 +19,9 @@ class Settings(BaseSettings):
     GENERATION_BACKEND:str
     EMBEDDING_BACKEND:str
 
-    OPENAI_API_KEY:SecretStr=None
-    OPENAI_API_URL:str=None
-    CHOHERE_API_KEY:SecretStr=None
+    OPENAI_API_KEY:str=None
+    OPENAI_BASE_URL:str=None
+    CHOHERE_API_KEY:str=None
 
     GENERATION_MODEL_ID:str=None
     EMBEDDING_MODEL_ID:str=None
