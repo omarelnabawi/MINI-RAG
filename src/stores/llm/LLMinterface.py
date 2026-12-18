@@ -27,6 +27,11 @@ class LLMinterface(ABC):
     def embed_text(self, text: str, document_type: str = None):
         pass
 
+    # تحويل مجموعة نصوص لفيكتورز في نداءات قليلة (batch)
+    @abstractmethod
+    def embed_texts(self, texts: list, document_type: str = None):
+        pass
+
     # تكوين رسالة (role + content)
     @abstractmethod
     def construct_prompt(self, prompt: str, role: str):
