@@ -9,7 +9,7 @@ from motor.motor_asyncio import AsyncIOMotorClient
 from helpers.config import get_settings
 # المصانع
 from stores import LLMProviderFactory, VectorDBProviderFactory
-
+from stores.vectordb.templates import TemplatesParser
 # التطبيق
 app = FastAPI()
 
@@ -40,6 +40,8 @@ async def startup_span():
     app.vector_db_client = vector_db_provider_factory.create(provider=settings.VECTORDATABASE_BACKEND)
     # نفتح الاتصال
     app.vector_db_client.connect()
+
+    app.templates_parser = TemplatesParser(language=settings.DEFAULT_LANGUAGE, Default_language=settings.DEFAULT_LANGUAGE)
 
 
 # بتشتغل لما السيرفر يقفل
