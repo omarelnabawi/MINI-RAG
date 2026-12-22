@@ -1,7 +1,7 @@
 # الـ BaseController الأساسي
 from .BaseController import BaseController
 # موديلات الداتا
-from models import Project, DataChunk
+from models import Project, DataChunk,RetreivalDocument
 # أنواع للـ type hints
 from typing import List
 # نوع المستند (document / query) للـ embedding
@@ -13,7 +13,7 @@ import json
 # الكنترولر المسؤول عن كل حاجة تخص الـ NLP والـ vector db
 class NLPController(BaseController):
     # بياخد الكلاينتات التلاتة من app.state في main
-    def __init__(self, vector_db_client, generation_client, embedding_client):
+    def __init__(self, vector_db_client, generation_client, embedding_client,templates_parser):
         # نشغل الـ BaseController الأول
         super().__init__()
         # كلاينت الـ vector db
@@ -24,6 +24,8 @@ class NLPController(BaseController):
         self.embedding_client = embedding_client
         # اللوجر
         self.logger = logging.getLogger(__name__)
+        # محلل القوالب
+        self.templates_parser = templates_parser
 
     # اسم الـ collection لكل مشروع
     def create_collection_name(self, project_id: str):
@@ -108,4 +110,54 @@ class NLPController(BaseController):
         )
         if not results:
             return False
-        return json.loads(json.dumps(results, default=lambda x: x.__dict__))
+        return results
+
+    def answer_rag_question(self,project:Project,query:str,limit:int=10):
+
+        answer,full_prompt,chat_history=None,None,None
+        #search in vector db
+        retreved_documents=self.search_vector_db_collection(project=project,text=query,limit=limit)
+
+        if not retreved_documents:
+            # ✅ تصحيح: الراوت بيفك 4 قيم، فـ return None كانت بتدي TypeError (500) بدل RAG_ANSWER_ERROR
+            return None,None,None,None
+
+        #convert to RetreivalDocument
+        system_prompt=self.templates_parser.get(group="rag",key="system_prompt")
+        
+        #documents_prompts=[]
+        #for idx,doc in enumerate(retreved_documents):
+       #     documents_prompts.append(
+      #          self.templates_parser.get("rag",
+     #                                     "document_prompt",
+       #                                   vars={"document_number":idx+1,
+      #                                          "document_content":doc.text})
+     #       )
+
+        documents_prompts="\n".join([
+            self.templates_parser.get("rag",
+                                          "document_prompt",
+                                          vars={"document_number":idx+1,
+                                                "document_content":doc.text})
+           for idx,doc in enumerate(retreved_documents)
+        ])
+        
+        # ✅ تصحيح: سؤال المستخدم مكانش بيتبعت للموديل خالص، دلوقتي بنحطه في الـ footer
+        # (وشلنا {answer} اللي كان بيطلع حرفيا في البرومبت)
+        footer_prompt=self.templates_parser.get(group="rag",key="footer_prompt",vars={"query":query})
+
+        chat_history=[
+            # ✅ تصحيح: الباراميتر اسمه role مش content، كان بيدي TypeError
+            self.generation_client.construct_prompt(prompt=system_prompt,role=self.generation_client.enums.SYSTEM.value)
+
+        ]
+        
+        full_prompt="\n\n".join([documents_prompts,footer_prompt])
+
+        answer=self.generation_client.generate_text(
+            prompt=full_prompt,
+            # ✅ تصحيح: role باراميتر إجباري في generate_text، من غيره بيدي TypeError
+            role=self.generation_client.enums.USER.value,
+            chat_history=chat_history,
+        )
+        return answer,full_prompt,chat_history,retreved_documents
