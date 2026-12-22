@@ -35,6 +35,7 @@ class CoHereProvider(LLMinterface):
         # كلاينت Cohere (النسخة v1)
         self.client = cohere.Client(api_key=self.api_key)
 
+        self.enums=CoHereEnum
         # اللوجر
         self.logger = logging.getLogger(__name__)
 
@@ -79,7 +80,8 @@ class CoHereProvider(LLMinterface):
             # الرسائل السابقة بس
             chat_history=chat_history,
             # السؤال الحالي
-            message=self.process_text(prompt),
+            # ✅ تصحيح: شلنا process_text عشان كانت بتقص البرومبت (المستندات + السؤال) لأول 1024 حرف
+            message=prompt,
             # ✅ تصحيح: كنا بنحسبهم ومش بنبعتهم للموديل أبدا
             max_tokens=max_output_tokens,
             temperature=temperature
@@ -103,11 +105,11 @@ class CoHereProvider(LLMinterface):
             return None
 
         # ✅ تصحيح: لازم نستخدم .value (النص) مش الـ Enum نفسه، لأن Cohere بتاخد string
-        input_type = CoHereEnum.DOCUMNET.value
+        input_type = self.enums.DOCUMNET.value
         # ✅ تصحيح: NLPController بيبعت document_type كـ string (.value) فنقارن بـ .value، المقارنة القديمة مكانتش بتتحقق أبدا
         if document_type == DocumentTypeEnum.QUERY.value:
             # لو سؤال نغير النوع
-            input_type = CoHereEnum.QUERY.value
+            input_type = self.enums.QUERY.value
         # ننده الـ embed
         response = self.client.embed(
             model=self.embedding_model_id,
@@ -166,5 +168,6 @@ class CoHereProvider(LLMinterface):
         return {
             "role": role,
             # ✅ تصحيح: في Cohere v1 مفتاح النص في chat_history اسمه "message" مش "content"
-            "message": self.process_text(prompt)
+            # ✅ تصحيح: شلنا process_text عشان متقصش الـ system prompt لأول 1024 حرف
+            "message": prompt
         }
