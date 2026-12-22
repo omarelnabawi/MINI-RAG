@@ -1,6 +1,7 @@
 # استيراد List عشان نكتب نوع الرجوع في الدوال
 from typing import List
-
+# ✅ تصحيح: شلنا "from unittest import result" لأنه import مش مستخدم (اتضاف بالغلط من الـ autocomplete)
+from models import RetreivalDocument
 # QdrantClient هو الكلاينت الأساسي، و models فيه الكلاسات (Distance, VectorParams, PointStruct)
 from qdrant_client import QdrantClient, models
 # الـ interface اللي لازم الكلاس ده يمشي عليه
@@ -68,6 +69,9 @@ class QdrantDB(VectorDBInterface):
 
     # بيرجع معلومات collection معينة
     def get_collection_info(self, collection_name: str) -> dict:
+        # ✅ تصحيح: لو المشروع لسه معملهوش push الـ collection مش موجودة وget_collection بتضرب exception (500)
+        if not self.is_collection_exists(collection_name):
+            return None
         # ✅ تصحيح: .dict() قديمة (deprecated) في pydantic v2، الصح model_dump()
         return self.client.get_collection(collection_name=collection_name).model_dump()
 
@@ -181,13 +185,26 @@ class QdrantDB(VectorDBInterface):
     # بيدور على أقرب فيكتورز للفيكتور اللي بعتّه
     def search_by_vector(self, collection_name: str,
                          vector: list, limit: int = 5):
+        # ✅ تصحيح: لو الـ collection مش موجودة query_points بتضرب exception (500)، نرجع None والراوت يرجع VECTORDB_SEARCH_ERROR
+        if not self.is_collection_exists(collection_name):
+            return None
         # ✅ تصحيح: client.search اتشالت/deprecated في النسخ الجديدة، البديل query_points (qdrant-client >= 1.10)
-        result = self.client.query_points(
+        results = self.client.query_points(
             collection_name=collection_name,
             # الفيكتور اللي بندور بيه
             query=vector,
             # عدد النتايج
             limit=limit
         )
+        if not results :
+            # ✅ تصحيح: كانت "None" لوحدها من غير return فمكانتش بتعمل أي حاجة
+            return None
+
         # query_points بترجع object فيه .points وهي نفس شكل نتايج search القديمة
-        return result.points
+        return [
+            RetreivalDocument(**{
+                "score": point.score,
+                "text": point.payload["text"]
+            })
+            for point in results.points
+        ]

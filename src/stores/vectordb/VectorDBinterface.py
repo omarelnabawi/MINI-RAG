@@ -1,6 +1,7 @@
 # ✅ تصحيح: abstractclassmethod قديمة ومعناها "classmethod"، إحنا عايزين abstractmethod العادية
 from abc import ABC, abstractmethod
-
+from models import RetreivalDocument
+from typing import List
 
 # الـ interface الأساسي لأي داتابيز فيكتور (Qdrant / Chroma ...)
 class VectorDBInterface(ABC):
@@ -80,5 +81,5 @@ class VectorDBInterface(ABC):
     # بحث بالفيكتور
     @abstractmethod
     def search_by_vector(self, collection_name: str,
-                         vector: list, limit: int):
+                         vector: list, limit: int) -> List[RetreivalDocument]:
         pass
