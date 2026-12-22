@@ -8,7 +8,9 @@ class Project(BaseModel):
 
     @validator('project_id')
     def validate_project_id(cls,value):
-        if not value.isalnum:
+        # ✅ تصحيح: isalnum من غير () بترجع الدالة نفسها (دايما True) فالتحقق مكانش بيشتغل خالص
+        # ✅ تصحيح: بنسمح بـ "_" كمان، لأن مشاريعك الموجودة زي 16_2 و 12_18 فيها "_" وكانت بتضرب 500
+        if not value.replace("_","").isalnum():
             raise ValueError('Project_id must be alphanumaric')
         
         return value

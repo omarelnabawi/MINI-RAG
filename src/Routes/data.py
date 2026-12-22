@@ -1,4 +1,4 @@
-from urllib import request
+# ✅ تصحيح: شلنا "from urllib import request" لأنه مش مستخدم وبيتلخبط مع باراميتر request بتاع الراوت
 
 from fastapi import APIRouter,Depends,UploadFile,status,Request
 from fastapi.responses import JSONResponse
@@ -30,11 +30,13 @@ async def upload_data(request:Request,project_id: str, file: UploadFile, app_set
     )
 
     data_controller=DataController()
-    is_valid,response_signal=data_controller.validate_upload_file(file=file)
+    # ✅ تصحيح: المتغير كان اسمه response_signal فكان بيغطي على الـ enum المستورد،
+    # فمكناش نقدر نرجع File_upload_failed / File_upload_success، غيرنا اسمه لـ validation_signal
+    is_valid,validation_signal=data_controller.validate_upload_file(file=file)
     if not is_valid:
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
-            content={"response_signal": response_signal}
+            content={"response_signal": validation_signal}
         )
     project_dir=ProjectController().get_project_dir(project_id=project_id)
     file_path,file_id=data_controller.generate_unique_filepath(original_filename=file.filename, project_id=project_id )
@@ -46,7 +48,8 @@ async def upload_data(request:Request,project_id: str, file: UploadFile, app_set
         logger.error(f"Error occurred while uploading file: {e}")
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            content={"response_signal": response_signal}
+            # ✅ تصحيح: كان بيرجع "File validated successfully" حتى لو الرفع فشل
+            content={"response_signal": response_signal.File_upload_failed.value}
         )
 
     #store the assets into database
@@ -61,7 +64,8 @@ async def upload_data(request:Request,project_id: str, file: UploadFile, app_set
     )
     asset_record=await asset_model.create_asset(asset=asset)
     return JSONResponse(
-            content={"response_signal": response_signal,
+            # ✅ تصحيح: كان بيرجع "File validated successfully" بدل إشارة نجاح الرفع
+            content={"response_signal": response_signal.File_upload_success.value,
                      "file_id": file_id,
                      "asset_id": str(asset_record.id)
                     }
@@ -165,7 +169,7 @@ async def process_data(request:Request,project_id:str,process_request:process_re
             "signal": response_signal.Chunking_Success.value,
             "num_chunks": num_chunks,
             "num_files": num_files,
-            "num_chunks":num_chunks,
+            # ✅ تصحيح: شلنا "num_chunks" التاني لأنه كان مكرر في نفس الـ dict
            #"File_chunks": [str(chunk.dict()) for chunk in file_chunks_records]
         }
     )

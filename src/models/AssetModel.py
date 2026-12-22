@@ -1,4 +1,4 @@
-from os import sync
+# ✅ تصحيح: شلنا "from os import sync" لأنها مش مستخدمة ومش موجودة على Windows (ImportError)
 
 from models.enums.AssetTypeEnum import AssetTypeEnum
 from .BaseDataModel import BaseDataModel
@@ -30,7 +30,8 @@ class AssetModel(BaseDataModel):
 
     async def create_asset(self, asset: Asset):
         result = await self.collection.insert_one(
-            asset.dict(by_alias=True, exclude_unset=True)
+            # ✅ تصحيح: exclude_unset كان بيشيل asset_pushed_at (لأنها default) فالتاريخ مكانش بيتخزن، exclude_none بيشيل الـ None بس
+            asset.dict(by_alias=True, exclude_none=True)
         )
         asset.id = result.inserted_id
         return asset

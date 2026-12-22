@@ -12,7 +12,8 @@ class DataController(BaseController):
     def validate_upload_file(self,file:UploadFile):   
         if file.content_type not in self.app_settings.FILE_ALLOWED_TYPES:
             return False,response_signal.File_type_not_supported.value
-        if file.size > self.app_settings.FILE_MAX_SIZE * self.scale:
+        # ✅ تصحيح: file.size ممكن يبقى None، والمقارنة None > int بتدي TypeError
+        if file.size is not None and file.size > self.app_settings.FILE_MAX_SIZE * self.scale:
             return False,response_signal.File_size_exceeded.value
         return True,response_signal.File_validate_sucess.value
     
