@@ -4,7 +4,7 @@ from pydantic import SecretStr
 class Settings(BaseSettings):
     APP_NAME: str
     APP_VERSION: str
-    OPENAI_API_KEY: str
+    # ✅ تصحيح: شلنا OPENAI_API_KEY من هنا لأنه متعرف تاني تحت في LLM Config (تعريف مكرر)
     FILE_ALLOWED_TYPES: list
     FILE_MAX_SIZE: int
     FILE_DEFAULT_CHUNK_SIZE: int
@@ -30,7 +30,9 @@ class Settings(BaseSettings):
     INPUT_DEFAULT_MAX_CHARACTERS:int=None
     GENERATION_DEFAULT_MAX_TOKENS:int=None
     GENERATION_DEFAULT_TEMPRATURE:float=None
-
+    
+    #========================Template Config=====================
+    DEFAULT_LANGUAGE:str="en"   
         
     class Config:
         env_file = ".env"

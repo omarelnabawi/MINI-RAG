@@ -37,6 +37,7 @@ class OpenAIProvider(LLMinterface):
         # نعمل الكلاينت
         self.client = OpenAI(api_key=self.api_key, base_url=self.base_url)
 
+        self.enums=OpenAIEnum
         # اللوجر
         self.logger = logging.getLogger(__name__)
 
@@ -77,7 +78,7 @@ class OpenAIProvider(LLMinterface):
         temperature = temperature if temperature is not None else self.default_generation_temprature
         # نضيف سؤال المستخدم لتاريخ الشات
         chat_history.append(self.construct_prompt(prompt=prompt,
-                                                  role=OpenAIEnum.USER.value))
+                                                  role=self.enums.USER.value))
         # ننده الموديل
         response = self.client.chat.completions.create(
             model=self.generation_model_id,
@@ -150,5 +151,7 @@ class OpenAIProvider(LLMinterface):
     def construct_prompt(self, prompt: str, role: str):
         return {
             "role": role,
-            "content": self.process_text(prompt)
+            # ✅ تصحيح: process_text كانت بتقص البرومبت لأول INPUT_DEFAULT_MAX_CHARACTERS (1024 حرف)،
+            # فالمستندات والسؤال كانوا بيتقطعوا. القص فاضل في الـ embedding بس
+            "content": prompt
         }

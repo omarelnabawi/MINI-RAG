@@ -1,4 +1,4 @@
-from os import sync
+# ✅ تصحيح: شلنا "from os import sync" لأنها مش مستخدمة ومش موجودة على Windows (ImportError)
 
 from .BaseDataModel import BaseDataModel
 from .db_schemes import Project

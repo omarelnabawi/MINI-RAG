@@ -16,7 +16,8 @@ class ChunkModel(BaseDataModel):
     
     async def init_collection(self):
         all_collections= await self.db_client.list_collection_names()
-        if DataBaseEnum.COLLECTION_PROJECT_NAME.value not in all_collections:
+        # ✅ تصحيح: كان بيشيك على collection الـ projects بدل الـ chunks، فالـ indexes بتاعة الـ chunks مكانتش بتتعمل
+        if DataBaseEnum.COLLECTION_CHUNK_NAME.value not in all_collections:
                     self.collection=self.db_client[DataBaseEnum.COLLECTION_CHUNK_NAME.value]
                     indexes=DataChunk.get_indexs()
                     for index in indexes:
@@ -26,12 +27,15 @@ class ChunkModel(BaseDataModel):
                                 unique=index["unique"]
                         )
     async def create_chunk(self,chunk:DataChunk):
-        result=await self.collection.insert_one(chunk.dict())
-        chunk._id=result.inserted_id
+        # ✅ تصحيح: by_alias + exclude_unset عشان منخزنش "id": null في Mongo (زي create_project)
+        result=await self.collection.insert_one(chunk.dict(by_alias=True, exclude_unset=True))
+        # ✅ تصحيح: الحقل اسمه id (والـ alias بتاعه _id)، chunk._id مش حقل في الموديل
+        chunk.id=result.inserted_id
         return chunk
     async def get_chunks_by_file_id(self,chunk_id:str):
         result=await self.collection.find_one({
-            "chunk_id":ObjectId(chunk_id)
+            # ✅ تصحيح: مفيش حقل اسمه chunk_id في Mongo، الـ id بيتخزن في _id
+            "_id":ObjectId(chunk_id)
         })
         if result:
             return DataChunk(**result)
@@ -42,7 +46,8 @@ class ChunkModel(BaseDataModel):
             batch=chunks[i:i+batch_size]
             
             operations=[
-                        InsertOne(chunk.dict())
+                        # ✅ تصحيح: by_alias + exclude_unset عشان كل chunk كانت بتتخزن ومعاها "id": null
+                        InsertOne(chunk.dict(by_alias=True, exclude_unset=True))
                         for chunk in batch]
             await self.collection.bulk_write(operations,ordered=False)
         return len(chunks)

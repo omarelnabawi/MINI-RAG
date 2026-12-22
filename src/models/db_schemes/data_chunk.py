@@ -24,3 +24,6 @@ class DataChunk(BaseModel):
                 "unique": False # project_id ممكن يتكرر في الchunks المختلفة
             }
         ]
+class RetreivalDocument(BaseModel):
+    score:float
+    text:str
