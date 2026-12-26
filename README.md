@@ -21,15 +21,32 @@ export PS1="\[\033[01;32m\]\u@\h:\w\n\[\033[00m\]\$ "
 
 ## Installation
 ### Install the required package
+
 ```bash
+$ sudo apt update 
 $ pip install -r requirements.txt
+$ sudo apt install libpq-dev gcc python3-dev
 ```
+
 ### Set up the environment variables
 
 ```bash
 $ cp .env.example .env
 ```
 set your environment variables in the `.env` file. Like 'OPENAI_API_KEY' for value. 
+
+### Set up PostgreSQL (replaces MongoDB)
+
+```bash
+# شغل الـ container بتاع Postgres
+$ cd Docker && docker compose up -d pgvector
+# اعمل القاعدة (أول مرة بس)
+$ docker exec pgvector createdb -U postgres minirag
+# جهز alembic.ini وحط فيه sqlalchemy.url بتاعك
+$ cd ../src/models/db_schemes/minirag && cp alembic.ini.example alembic.ini
+# اعمل الجداول أو حدثها
+$ alembic upgrade head
+```
 
 ## Usage
 ### Run the FastAPI application
