@@ -1,15 +1,45 @@
+# -*- coding: utf-8 -*-
+# يشتغل على Python 3.10 أو 3.11 أو 3.12 (مش 3.13)
+
+# إطار الـ API
 fastapi==0.115.6
+# السيرفر اللي بيشغل FastAPI
 uvicorn[standard]==0.34.0
+# استقبال الملفات المرفوعة والـ forms
 python-multipart==0.0.20
+# قراءة ملف .env
 python-dotenv==1.0.1
+# إعدادات المشروع من الـ .env
 pydantic-settings==2.7.0
+# قراءة وكتابة الملفات بشكل async
 aiofiles==24.1.0
+
+# تقسيم وتجهيز المستندات
 langchain==0.3.14
+# الـ loaders بتاعة PDF و TXT (لازم نفس رقم langchain)
 langchain-community==0.3.14
+# قراءة ملفات PDF
 PyMuPDF==1.25.1
-motor>=3.6.0
-pymongo>=4.9,<4.10
-openai>=1.55.3
-httpx>=0.27,<0.28
+
+# ✅ تصحيح: شلنا motor و pymongo لأن الكود بقى على Postgres ومبقاش بيستخدمهم
+
+# مثبت على 1.x عشان pip مينزلش إصدار رئيسي أحدث يكسر الكود
+openai==1.55.3
+# مثبت على 0.27.x زي ما كان محدد عندك
+httpx==0.27.2
+# مزود Cohere (محتاج numpy أقل من 2)
 cohere==5.13.3
+
+# قاعدة الـ vectors
 qdrant-client==1.12.1
+
+# الـ ORM، و asyncio بتضمن تثبيت greenlet
+SQLAlchemy[asyncio]==2.0.36
+# الـ driver بتاع PostgreSQL (الاسم asyncpg مش asyncg)
+asyncpg==0.30.0
+# نوع عمود Vector جوه SQLAlchemy
+pgvector==0.5.1
+# الـ migrations بتاعة الداتابيز
+alembic==1.14.0
+# driver الـ sync اللي Alembic بيستخدمه (نسخة جاهزة من غير compile)
+psycopg2-binary==2.9.10

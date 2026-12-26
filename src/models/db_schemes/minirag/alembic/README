@@ -1,0 +1,10 @@
+Generic single-database configuration.
+### How to create new migration
+```bash 
+alembic revision --autogenerate -m "الى انتا عايز تكتبه ك commit"
+```
+
+### to push the version
+```bash 
+alembic upgrade head
+```
