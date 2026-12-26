@@ -220,3 +220,5 @@ __marimo__/
 .streamlit/secrets.toml
 .vscode
 assets
+# ✅ إضافة: alembic.ini فيه باسورد الداتابيز، والـ .gitignore اللي جوه minirag نفسه مش بيترفع فمش هيحميه
+models/db_schemes/minirag/alembic.ini
