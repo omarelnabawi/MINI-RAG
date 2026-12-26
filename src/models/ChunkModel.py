@@ -1,69 +1,69 @@
+# ✅ تصحيح: شلنا imports الـ ObjectId و InsertOne و DataBaseEnum لأنهم بتوع MongoDB ومبقوش مستخدمين
 from .BaseDataModel import BaseDataModel
 from .db_schemes import DataChunk
-from .enums import DataBaseEnum
-from bson.objectid import ObjectId
-from pymongo import InsertOne
+# ✅ تصحيح: select بقت من sqlalchemy مباشرة لأن sqlalchemy.future مسار قديم، وشلنا func لأنها مش مستخدمة
+from sqlalchemy import select,delete
+
+
 class ChunkModel(BaseDataModel):
+    # ✅ تصحيح: شلنا self.db_client=db_client لأن BaseDataModel بيعملها أصلا
     def __init__(self,db_client:object):
         super().__init__(db_client=db_client)
-        self.collection=self.db_client[DataBaseEnum.COLLECTION_CHUNK_NAME.value]
 
     @classmethod
     async def create_instance(cls,db_client:object):
          instance=cls(db_client)
-         await instance.init_collection()
+         # ✅ تصحيح: شلنا await instance.init_collection() لأن الدالة اتمسحت (كانت بتدي AttributeError)، والجداول بيعملها Alembic
          return instance
-    
-    async def init_collection(self):
-        all_collections= await self.db_client.list_collection_names()
-        # ✅ تصحيح: كان بيشيك على collection الـ projects بدل الـ chunks، فالـ indexes بتاعة الـ chunks مكانتش بتتعمل
-        if DataBaseEnum.COLLECTION_CHUNK_NAME.value not in all_collections:
-                    self.collection=self.db_client[DataBaseEnum.COLLECTION_CHUNK_NAME.value]
-                    indexes=DataChunk.get_indexs()
-                    for index in indexes:
-                        await self.collection.create_index(
-                                index["key"],
-                                name=index["name"],
-                                unique=index["unique"]
-                        )
-    async def create_chunk(self,chunk:DataChunk):
-        # ✅ تصحيح: by_alias + exclude_unset عشان منخزنش "id": null في Mongo (زي create_project)
-        result=await self.collection.insert_one(chunk.dict(by_alias=True, exclude_unset=True))
-        # ✅ تصحيح: الحقل اسمه id (والـ alias بتاعه _id)، chunk._id مش حقل في الموديل
-        chunk.id=result.inserted_id
-        return chunk
-    async def get_chunks_by_file_id(self,chunk_id:str):
-        result=await self.collection.find_one({
-            # ✅ تصحيح: مفيش حقل اسمه chunk_id في Mongo، الـ id بيتخزن في _id
-            "_id":ObjectId(chunk_id)
-        })
-        if result:
-            return DataChunk(**result)
-        return None
-    async def insert_many_chunks(self,chunks:list,batch_size:int=100):
-        
-        for i in range(0,len(chunks),batch_size):
-            batch=chunks[i:i+batch_size]
-            
-            operations=[
-                        # ✅ تصحيح: by_alias + exclude_unset عشان كل chunk كانت بتتخزن ومعاها "id": null
-                        InsertOne(chunk.dict(by_alias=True, exclude_unset=True))
-                        for chunk in batch]
-            await self.collection.bulk_write(operations,ordered=False)
-        return len(chunks)
-  
-    async def delete_chunks_by_project_id(self,project_id:ObjectId):
-        result=await self.collection.delete_many({
-            "chunk_project_id":project_id
-        })
-        return result.deleted_count
 
-    async def get_projects_chuncks(self,project_id:ObjectId,page_no:int=1,
+    async def create_chunk(self,chunk:DataChunk):
+        async with self.db_client() as session:
+            # ✅ تصحيح: شلنا session.commit() اللي كانت بعد البلوك لأن session.begin() بتعمل commit لوحدها
+            async with session.begin():
+                session.add(chunk)
+            await session.refresh(chunk)
+        return chunk
+
+    # ✅ تصحيح: chunk_id بقى int لأن العمود Integer مش ObjectId
+    async def get_chunks_by_file_id(self,chunk_id:int):
+        # ✅ تصحيح: شلنا session.begin() لأن دي قراءة بس ومفيش حاجة محتاجة commit
+        async with self.db_client() as session:
+            result=await session.execute(select(DataChunk).where(DataChunk.chunk_id==chunk_id))
+            chunk=result.scalar_one_or_none()
+        return chunk
+
+    async def insert_many_chunks(self,chunks:list,batch_size:int=100):
+        async with self.db_client() as session:
+            async with session.begin():
+                # ✅ تصحيح: بقينا نضيف على دفعات لأن batch_size كان باراميتر مش مستخدم
+                for i in range(0,len(chunks),batch_size):
+                    session.add_all(chunks[i:i+batch_size])
+                    # ✅ إضافة: flush بيبعت الدفعة للداتابيز، والـ commit واحد في الآخر عشان يا كله يتحفظ يا مفيش
+                    await session.flush()
+            # ✅ تصحيح: شلنا session.refresh(chunks) لأنها بتقبل object واحد مش list وكانت بتدي UnmappedInstanceError
+        return len(chunks)
+
+    # ✅ تصحيح: project_id بقى int بدل ObjectId لأن العمود Integer
+    async def delete_chunks_by_project_id(self,project_id:int):
+        async with self.db_client() as session:
+            # ✅ تصحيح: شلنا session.commit() اللي جوه البلوك لأن session.begin() بتعمل commit لوحدها
+            async with session.begin():
+                await session.execute(delete(DataChunk).where(DataChunk.chunk_project_id==project_id))
+        return True
+
+    # ✅ تصحيح: project_id بقى int بدل ObjectId لأن العمود Integer
+    async def get_projects_chuncks(self,project_id:int,page_no:int=1,
                                   page_size:int=50):
-         records=await self.collection.find(
-                    {"chunk_project_id":project_id}).skip(
-                (page_no-1)*page_size).limit(page_size).to_list(length=None)
-         return [
-              DataChunk(**record)
-              for record in records
-         ]
+        # ✅ تصحيح: شلنا session.begin() لأن دي قراءة بس ومفيش حاجة محتاجة commit
+        async with self.db_client() as session:
+            query=(
+                select(DataChunk)
+                .where(DataChunk.chunk_project_id==project_id)
+                # ✅ إضافة: order_by لأن Postgres مش بيضمن ترتيب من غيرها، فالصفحات ممكن تكرر chunks أو تفوّت chunks
+                .order_by(DataChunk.chunk_id)
+                .offset((page_no-1)*page_size)
+                .limit(page_size)
+            )
+            result=await session.execute(query)
+            records=result.scalars().all()
+        return records

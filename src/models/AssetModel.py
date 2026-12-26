@@ -1,53 +1,50 @@
-# ✅ تصحيح: شلنا "from os import sync" لأنها مش مستخدمة ومش موجودة على Windows (ImportError)
+# ✅ تصحيح: select بقت من sqlalchemy بدل "from select import select" لأن دي مكتبة sockets في Python ومبتعملش query
+from sqlalchemy import select
 
-from models.enums.AssetTypeEnum import AssetTypeEnum
+# ✅ تصحيح: شلنا imports الـ ObjectId و DataBaseEnum لأنهم بتوع MongoDB، والـ ids في Postgres أرقام عادية
 from .BaseDataModel import BaseDataModel
 from .db_schemes import Asset
-from .enums import DataBaseEnum
-from bson import ObjectId
+
+
 class AssetModel(BaseDataModel):
+    # ✅ تصحيح: شلنا self.collection لأن مفيش collections في Postgres، وself.db_client بيتحط في BaseDataModel
     def __init__(self,db_client:object):
             super().__init__(db_client=db_client)
-            self.collection=self.db_client[DataBaseEnum.COLLECTION_ASSET_NAME.value]
 
     @classmethod
     async def create_instance(cls,db_client:object):
             instance=cls(db_client)
-            await instance.init_collection()
             return instance
 
-    async def init_collection (self):
-            all_collections= await self.db_client.list_collection_names()
-            if DataBaseEnum.COLLECTION_ASSET_NAME.value not in all_collections:
-                self.collection=self.db_client[DataBaseEnum.COLLECTION_ASSET_NAME.value]
-                indexes=Asset.get_indexs()
-                for index in indexes:
-                    await self.collection.create_index(
-                        index["key"],
-                        name=index["name"],
-                        unique=index["unique"]
-                    )
-
     async def create_asset(self, asset: Asset):
-        result = await self.collection.insert_one(
-            # ✅ تصحيح: exclude_unset كان بيشيل asset_pushed_at (لأنها default) فالتاريخ مكانش بيتخزن، exclude_none بيشيل الـ None بس
-            asset.dict(by_alias=True, exclude_none=True)
-        )
-        asset.id = result.inserted_id
+        async with self.db_client() as session:
+            # ✅ تصحيح: شلنا session.commit() اللي كانت بعد البلوك لأن session.begin() بتعمل commit لوحدها
+            async with session.begin():
+                session.add(asset)
+            await session.refresh(asset)
         return asset
 
-    async def get_all_project_assets(self,asset_project_id:str,asset_type:AssetTypeEnum=str):
-        records=await self.collection.find({
-            "asset_project_id": ObjectId(asset_project_id) if isinstance(asset_project_id, str) else asset_project_id,
-            "asset_type": asset_type
-         }).to_list(length=None)
-        return [
-        Asset(**record)
-        for record in records
-        ]
-    async def get_asset_record(self,asset_project_id:str,asset_name:str):
-          record=await self.collection.find_one({
-              "asset_project_id": ObjectId(asset_project_id) if isinstance(asset_project_id, str) else asset_project_id,
-              "asset_name": asset_name
-          })
-          return Asset(**record) if record else None
+    # ✅ تصحيح: asset_project_id بقى int لأن العمود Integer، و asset_type بقى str إجباري لأن القيمة الافتراضية كانت النوع str نفسه
+    async def get_all_project_assets(self,asset_project_id:int,asset_type:str):
+        # ✅ تصحيح: شلنا session.begin() لأن دي قراءة بس ومفيش حاجة محتاجة commit
+        async with self.db_client() as session:
+            query=select(Asset).where(
+                Asset.asset_project_id==asset_project_id,
+                Asset.asset_type==asset_type
+            )
+            result=await session.execute(query)
+            records=result.scalars().all()
+        return records
+
+    # ✅ تصحيح: asset_project_id بقى int لأن asyncpg بيرفض نص مكان عمود Integer
+    async def get_asset_record(self,asset_project_id:int,asset_name:str):
+        # ✅ تصحيح: شلنا session.begin() لأن دي قراءة بس ومفيش حاجة محتاجة commit
+        async with self.db_client() as session:
+            query=select(Asset).where(
+                Asset.asset_project_id==asset_project_id,
+                Asset.asset_name==asset_name
+            )
+            result=await session.execute(query)
+            record=result.scalar_one_or_none()
+        # ✅ تصحيح: ضفنا return لأن الدالة كانت بترجع None دايما، فالـ process كان بيرد FILE_ID_ERROR حتى لو الملف موجود
+        return record
