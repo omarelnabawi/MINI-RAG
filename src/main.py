@@ -3,13 +3,15 @@
 from Routes import base, data, NLP
 # FastAPI
 from fastapi import FastAPI
-# كلاينت Mongo الـ async
-from motor.motor_asyncio import AsyncIOMotorClient
 # دالة الإعدادات
 from helpers.config import get_settings
 # المصانع
 from stores import LLMProviderFactory, VectorDBProviderFactory
-from stores.vectordb.templates import TemplatesParser
+from stores.vectordb.templates.templates_parser import TemplatesParser
+# ✅ تصحيح: async_sessionmaker بدل sessionmaker لأنها المخصصة للـ async في SQLAlchemy 2
+from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
+# ✅ إضافة: URL عشان نبني عنوان الاتصال بأمان
+from sqlalchemy.engine import URL
 # التطبيق
 app = FastAPI()
 
@@ -18,11 +20,20 @@ app = FastAPI()
 async def startup_span():
     # نقرا الإعدادات من .env
     settings = get_settings()
-    # نحط الكلاينتات على app عشان كل راوت يوصلها بـ request.app
-    app.mongo_conn = AsyncIOMotorClient(settings.MONGODB_URL)
-    # الداتابيز بتاعة Mongo
-    app.db_client = app.mongo_conn[settings.MONGODB_DATABASE]
+    # ✅ تصحيح: URL.create بدل f-string لأن الباسورد لو فيه رموز زي @ أو / كان هيكسر العنوان
+    postgres_conn = URL.create(
+        drivername="postgresql+asyncpg",
+        username=settings.POSTGRES_USERNAME,
+        password=settings.POSTGRES_PASSWORD,
+        host=settings.POSTGRES_HOST,
+        port=settings.POSTGRES_PORT,
+        database=settings.POSTGRES_MAIN_DATABASE,
+    )
+    # ✅ تصحيح: صلحنا اسم المتغير (كان poostgres_conn)
+    app.db_engine = create_async_engine(postgres_conn)
 
+    # ✅ تصحيح: شلنا class_=AsyncSession لأن async_sessionmaker بتستخدمها لوحدها
+    app.db_client = async_sessionmaker(app.db_engine, expire_on_commit=False)
     # مصنع الـ LLM
     llm_provider_factory = LLMProviderFactory(settings)
     # مصنع الـ vector db
@@ -46,8 +57,8 @@ async def startup_span():
 
 # بتشتغل لما السيرفر يقفل
 async def shutdown_span():
-    # نقفل Mongo
-    app.mongo_conn.close()
+    # ✅ تصحيح: ضفنا await لأن dispose() في الـ async engine هي coroutine، ومن غيرها اتصالات Postgres مش بتتقفل
+    await app.db_engine.dispose()
     # نقفل Qdrant (دلوقتي بيعمل close فعلي)
     app.vector_db_client.disconnect()
 

@@ -12,9 +12,13 @@ class Settings(BaseSettings):
     VECTORDATABASE_BACKEND: str
     VECTORDATABASE_DISTANCE_METHOD: str
     VECTORDATABASE_QDRANT_DB_PATH: Path
-    #========================MongoDB Config=====================
-    MONGODB_URL: str
-    MONGODB_DATABASE : str
+    # ✅ تصحيح: غيرنا العنوان وشلنا متغيرات MONGODB لأن المشروع بقى على Postgres
+    #========================PostgreSQL Config=====================
+    POSTGRES_USERNAME: str
+    POSTGRES_PASSWORD: str
+    POSTGRES_HOST: str
+    POSTGRES_PORT: int
+    POSTGRES_MAIN_DATABASE: str
     #========================LLM Config=====================
     GENERATION_BACKEND:str
     EMBEDDING_BACKEND:str
