@@ -10,7 +10,7 @@ import os
 import logging
 from Routes import process_request
 from models import ProjectModel,ChunkModel,DataChunk
-from models.db_schemes import Asset, project
+from models.db_schemes import Asset, Project
 from models.AssetModel import AssetModel
 from models.enums import AssetTypeEnum
 logger = logging.getLogger("uvicorn.error")
@@ -20,7 +20,7 @@ data_router=APIRouter(
 )
 
 @data_router.post("/upload/{project_id}")
-async def upload_data(request:Request,project_id: str, file: UploadFile, app_settings: Settings = Depends(get_settings)):
+async def upload_data(request:Request,project_id: int, file: UploadFile, app_settings: Settings = Depends(get_settings)):
     
     project_model=await ProjectModel.create_instance(
         db_client=request.app.db_client
@@ -30,7 +30,7 @@ async def upload_data(request:Request,project_id: str, file: UploadFile, app_set
     )
 
     data_controller=DataController()
-    # ✅ تصحيح: المتغير كان اسمه response_signal فكان بيغطي على الـ enum المستورد،
+    # ✅ تصحيح: المتغير كان اسمه response_signal فكان بيغطي على الـ enum المستورد，
     # فمكناش نقدر نرجع File_upload_failed / File_upload_success، غيرنا اسمه لـ validation_signal
     is_valid,validation_signal=data_controller.validate_upload_file(file=file)
     if not is_valid:
@@ -57,7 +57,7 @@ async def upload_data(request:Request,project_id: str, file: UploadFile, app_set
         db_client=request.app.db_client
     )
     asset=Asset(
-        asset_project_id=project.id,
+        asset_project_id=project.project_id,
         asset_name=str(file_id),
         asset_type=AssetTypeEnum.FILE.value,
         asset_size=os.path.getsize(file_path)
@@ -67,13 +67,14 @@ async def upload_data(request:Request,project_id: str, file: UploadFile, app_set
             # ✅ تصحيح: كان بيرجع "File validated successfully" بدل إشارة نجاح الرفع
             content={"response_signal": response_signal.File_upload_success.value,
                      "file_id": file_id,
-                     "asset_id": str(asset_record.id)
+                     # رقم الملف في جدول assets
+                    "asset_id": str(asset_record.asset_id)
                     }
         )
 
 #---------------------------------
 @data_router.post("/process/{project_id}")
-async def process_data(request:Request,project_id:str,process_request:process_request):
+async def process_data(request:Request,project_id:int,process_request:process_request):
     #file_id=process_request.file_id
     chunk_size=process_request.chunk_size
     chunk_overlap=process_request.overlap_size
@@ -95,7 +96,7 @@ async def process_data(request:Request,project_id:str,process_request:process_re
     project_files_ids={}
     if process_request.file_id:
         asset_record=await asset_model.get_asset_record(
-            asset_project_id=project.id,
+            asset_project_id=project.project_id,
             asset_name=process_request.file_id
         )
 
@@ -107,14 +108,15 @@ async def process_data(request:Request,project_id:str,process_request:process_re
                 }
             )
         
-        project_files_ids={asset_record.id: asset_record.asset_name}
+        # ✅ تصحيح: asset_id بدل id لأن ده اسم الـ primary key في جدول assets
+        project_files_ids={asset_record.asset_id: asset_record.asset_name}
     else:
         asset_model=await AssetModel.create_instance(
             db_client=request.app.db_client
         )
-        project_assets=await asset_model.get_all_project_assets(asset_project_id=project.id,asset_type=AssetTypeEnum.FILE.value)or [ ]
+        project_assets=await asset_model.get_all_project_assets(asset_project_id=project.project_id,asset_type=AssetTypeEnum.FILE.value)or [ ]
         project_files_ids={
-            asset.id:asset.asset_name 
+            asset.asset_id:asset.asset_name 
             for asset in project_assets}
 
     if len(project_files_ids)==0:
@@ -125,7 +127,7 @@ async def process_data(request:Request,project_id:str,process_request:process_re
             }
         )
     if do_reset==1:
-           _=   await chunk_model.delete_chunks_by_project_id(project_id=project.id)
+           _=   await chunk_model.delete_chunks_by_project_id(project_id=project.project_id)
     num_chunks=0
     num_files=0
     for asset_id,file_id in project_files_ids.items():
@@ -154,7 +156,7 @@ async def process_data(request:Request,project_id:str,process_request:process_re
                         chunk_text=chunk.page_content,        
                         chunk_metadata=chunk.metadata,
                         chunk_order=i+1,
-                        chunk_project_id=project.id,
+                        chunk_project_id=project.project_id,
                         chunk_asset_id=asset_id
                 )
                 for i, chunk in enumerate(file_chunks)
